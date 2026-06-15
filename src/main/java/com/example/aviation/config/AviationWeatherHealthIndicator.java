@@ -43,7 +43,7 @@ public class AviationWeatherHealthIndicator implements HealthIndicator {
                         return response.bodyToMono(String.class)
                                 .thenReturn(response.statusCode().value());
                     })
-                    .timeout(Duration.ofSeconds(3))
+                    .timeout(Duration.ofSeconds(10))
                     .block();
 
             return Health.up()
