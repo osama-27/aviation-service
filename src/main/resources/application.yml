@@ -1,0 +1,110 @@
+spring:
+  application:
+    name: aviation-api
+  cache:
+    type: caffeine
+    caffeine:
+      spec: maximumSize=10000,expireAfterWrite=24h,recordStats
+  datasource:
+    url: jdbc:h2:file:./aviation-cache
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+
+server:
+  port: 8080
+  compression:
+    enabled: true
+  shutdown: graceful
+
+app:
+  aviation-weather:
+    base-url: https://aviationweather.gov
+    user-agent: AviationApiWrapper/1.0
+
+resilience4j:
+  retry:
+    configs:
+      default:
+        max-attempts: 3
+        wait-duration: 1s
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - java.io.IOException
+          - java.util.concurrent.TimeoutException
+          - org.springframework.web.reactive.function.client.WebClientResponseException
+        ignore-exceptions:
+          - com.example.aviation.exception.AirportNotFoundException
+          - com.example.aviation.exception.InvalidIcaoException
+    instances:
+      aviation-weather:
+        base-config: default
+  circuitbreaker:
+    configs:
+      default:
+        failure-rate-threshold: 50
+        sliding-window-size: 10
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 3
+        sliding-window-type: count_based
+        automatic-transition-from-open-to-half-open-enabled: true
+        ignore-exceptions:
+          - com.example.aviation.exception.AirportNotFoundException
+          - com.example.aviation.exception.InvalidIcaoException
+    instances:
+      aviation-weather:
+        base-config: default
+  ratelimiter:
+    configs:
+      default:
+        limit-for-period: 60
+        limit-refresh-period: 1m
+        timeout-duration: 0s
+      per-client:
+        limit-for-period: 10
+        limit-refresh-period: 1m
+        timeout-duration: 0s
+    instances:
+      aviation-weather:
+        base-config: default
+  bulkhead:
+    configs:
+      default:
+        max-concurrent-calls: 20
+        max-wait-duration: 0s
+    instances:
+      aviation-weather:
+        base-config: default
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,circuitbreakers,ratelimiters,bulkheads,prometheus,metrics
+  endpoint:
+    health:
+      show-details: always
+      show-components: always
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    export:
+      prometheus:
+        enabled: true
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method
