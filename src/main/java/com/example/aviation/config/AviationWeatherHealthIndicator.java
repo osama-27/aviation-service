@@ -28,31 +28,24 @@ public class AviationWeatherHealthIndicator implements HealthIndicator {
     @Override
     public Health health() {
         try {
-            Integer status = webClient.get()
+            var response = webClient.get()
                     .uri(uriBuilder -> uriBuilder
                             .path("/api/data/airport")
                             .queryParam("ids", "KSFO")
                             .queryParam("format", "json")
                             .build())
-                    .exchangeToMono(response -> {
-                        if (response.statusCode().is2xxSuccessful() || response.statusCode().is4xxClientError()) {
-                            // 4xx means upstream is reachable but may not know the code
-                            return response.bodyToMono(String.class)
-                                    .thenReturn(response.statusCode().value());
-                        }
-                        return response.bodyToMono(String.class)
-                                .thenReturn(response.statusCode().value());
-                    })
+                    .retrieve()
+                    .toBodilessEntity()
                     .timeout(Duration.ofSeconds(10))
                     .block();
 
             return Health.up()
-                    .withDetail("upstreamStatus", status)
+                    .withDetail("upstreamStatus", response.getStatusCode().value())
                     .build();
         } catch (Exception e) {
             log.warn("Upstream health check failed: {}", e.getMessage());
             return Health.down()
-                    .withDetail("error", e.getMessage())
+                    .withDetail("error", e.getClass().getSimpleName() + ": " + e.getMessage())
                     .build();
         }
     }
